@@ -1,0 +1,25 @@
+name: Announce plugin update
+on:
+  push:
+    branches: [main]
+    paths: [repo.json]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Wake connected clients once the public release is visible
+        run: |
+          version=$(jq -r '.[0].AssemblyVersion' repo.json)
+          for attempt in {1..10}; do
+            tag=$(curl -fsS --max-time 12 -X POST https://club226server-production.up.railway.app/api/releases/refresh || true)
+            if [ "$tag" = "\"v$version\"" ]; then exit 0; fi
+            sleep 15
+          done
+          exit 1
